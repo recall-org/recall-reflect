@@ -148,12 +148,19 @@ jobs:
       - name: Publish the release
         shell: bash
         run: |
-          args=(--verify-tag --generate-notes --title "$RELEASE_TAG")
+          set -euo pipefail
+          flags=()
           if [[ "$VERSION" == *-* ]]; then
-            args+=(--prerelease --latest=false)
+            flags+=(--prerelease --latest=false)
           fi
-          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" dist/* --clobber
+          release_state="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$RELEASE_TAG\") | .draft")"
+          if [[ -n "$release_state" ]]; then
+            if [[ "$release_state" != "true" ]]; then
+              echo "The release is already published; its assets cannot be replaced." >&2
+              exit 1
+            fi
+            gh release upload "$RELEASE_TAG" --clobber dist/*
           else
-            gh release create "$RELEASE_TAG" dist/* "${args[@]}"
+            gh release create "$RELEASE_TAG" dist/* --verify-tag --draft --generate-notes --title "$RELEASE_TAG" ${flags[@]+"${flags[@]}"}
           fi
+          gh release edit "$RELEASE_TAG" --draft=false ${flags[@]+"${flags[@]}"}
