@@ -96,7 +96,7 @@ jobs:
       - name: Package the binary
         shell: bash
         run: |
-          python - <<'PYTHON'
+          "$(command -v python3 || command -v python)" - <<'PYTHON'
           import os, tarfile, zipfile
           from pathlib import Path
           target, version = os.environ['TARGET'], os.environ['VERSION']
