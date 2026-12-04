@@ -4,6 +4,7 @@ version = "0.2.1"
 description = "Analyze Recall session timelines for workflow friction and calibration signals"
 edition = "2024"
 license = "MIT"
+repository = "https://github.com/recall-org/recall-reflect"
 publish = false
 
 [dependencies]
