@@ -392,3 +392,34 @@ fn make_executable(path: &Path) {
 
 #[cfg(not(unix))]
 fn make_executable(_path: &Path) {}
+
+#[test]
+fn project_install_preserves_an_unmanaged_skill_and_previews_without_writing() {
+    let project = TempDir::new("reflect-install");
+    let skill = project.path().join(".agents/skills/reflect");
+    let install = || {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_recall-reflect"));
+        command
+            .current_dir(project.path())
+            .env("RECALL_BIN", project.path().join("missing"))
+            .args(["skill", "install", "--scope", "project", "--agent", "codex", "--yes"]);
+        command
+    };
+
+    assert!(install().arg("--dry-run").output().unwrap().status.success());
+    assert!(!skill.exists());
+
+    fs::create_dir_all(&skill).unwrap();
+    let instructions = skill.join("SKILL.md");
+    fs::write(&instructions, "local instructions").unwrap();
+    assert!(!install().output().unwrap().status.success());
+    assert_eq!(fs::read_to_string(&instructions).unwrap(), "local instructions");
+
+    fs::remove_dir_all(&skill).unwrap();
+    assert!(install().output().unwrap().status.success());
+    assert_eq!(fs::read(instructions).unwrap(), include_bytes!("../skills/reflect/SKILL.md"));
+    assert_eq!(
+        fs::read(skill.join("agents/openai.yaml")).unwrap(),
+        include_bytes!("../skills/reflect/agents/openai.yaml")
+    );
+}

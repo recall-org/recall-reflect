@@ -1,12 +1,40 @@
 # recall-reflect
 
-Official Recall extension for timeline-first workflow reflection.
+Recall Reflect helps your coding agent find recurring problems and useful practices across sessions.
 It consumes Recall through CLI JSON and JSONL output.
 It does not read the Recall database or use Recall Rust internals.
 
 When you omit `--project`, `--repo`, and `--personal`, Reflect uses the current Git repository root.
 Outside a Git worktree, Reflect uses personal reflection over the recent `30d` window.
 Use `--personal` to select personal reflection inside a repository.
+
+## Install the Reflect skill
+
+Run `recall reflect --help`. If the commands include `skill`, the extension contains the installer.
+The published 0.2.1 binary lacks this command. For a local build, follow the build instructions below.
+
+```sh
+recall reflect skill install
+```
+
+Select the scope and agent in your terminal. For a script, specify both options.
+For example, preview the Codex installation for your user account, then install the skill.
+
+```sh
+recall reflect skill install --scope user --agent codex --dry-run
+recall reflect skill install --scope user --agent codex --yes
+```
+
+For one project, run the command from its root with `--scope project` instead.
+If the installer reports a conflict, review the existing directory before you retry.
+Keep custom instructions outside the managed directory. To update the skill after an extension upgrade, repeat the installation.
+
+Start a new chat in the selected scope. Ask your agent to run a review.
+
+> Use $reflect to review my last 30 days across all projects. What is the most useful change I can make?
+
+The agent uses the local Recall index. It can send excerpts to its model provider.
+The review includes evidence and limits for each finding. The CLI alone prints a timeline.
 
 ## Build and use
 
@@ -20,9 +48,11 @@ cargo build --locked --release
 ./target/release/recall-reflect --project /absolute/project/path --format json
 ```
 
+To install the [Reflect skill](skills/reflect/SKILL.md) from this build, run `./target/release/recall-reflect skill install`.
+Rebuild the binary after you edit the skill.
+
 Set `RECALL_BIN` to select a Recall binary outside `PATH`.
 Use `cargo test --locked` to run the unit tests and CLI integration tests.
-The discussion workflow lives in [`skills/reflect/SKILL.md`](skills/reflect/SKILL.md).
 
 ## Releases
 
