@@ -34,7 +34,20 @@ Start a new chat in the selected scope. Ask your agent to run a review.
 > Use $reflect to review my last 30 days across all projects. What is the most useful change I can make?
 
 The agent uses the local Recall index. It can send excerpts to its model provider.
-The review includes evidence and limits for each finding. The CLI alone prints a timeline.
+The review includes evidence and limits for each finding.
+
+## Find recurring signals
+
+By default, Reflect prints a timeline. If `recall reflect --help` lists `--leads`, you can also scan full messages for repeated error codes, connection problems, retries and user follow-ups.
+
+```sh
+recall reflect --personal --time 30d --leads
+recall reflect --repo owner/repo --time 30d --leads --format json
+```
+
+The text view shows up to 20 groups, with error codes first. JSON returns all groups. Each group needs at least two distinct session IDs. Reflect groups user follow-ups across the selected scope. It groups other signals by repository, falling back to the session directory. Directory numbers apply only to this report. The scan skips known subagents, some automated openers and records without a project.
+
+Use the session ID and sequence number in `evidence` to check each match. Look in `contrasts` for possible counterexamples. Both lists keep the earliest match per session. English and Chinese phrase matching can miss incidents or pick up discussion of a test. Several sessions can describe one task.
 
 ## Build and use
 

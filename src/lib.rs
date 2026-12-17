@@ -1,3 +1,4 @@
+pub mod leads;
 pub mod manifest;
 pub mod model;
 pub mod patterns;

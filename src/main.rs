@@ -29,6 +29,8 @@ struct Cli {
     repo: Option<String>,
     #[arg(long)]
     personal: bool,
+    #[arg(long, help = "Find recurring signals and show where to inspect them")]
+    leads: bool,
     #[arg(long)]
     sync: bool,
 }
@@ -64,6 +66,15 @@ fn main() -> Result<()> {
     apply_default_scope(&client, &mut args)?;
     if cli.sync {
         client.sync(&args)?;
+    }
+
+    if cli.leads {
+        let report = recall_reflect::leads::scan(&client, &args)?;
+        match cli.format {
+            OutputFormat::Text => print!("{}", report.render()),
+            OutputFormat::Json => println!("{}", serde_json::to_string(&report)?),
+        }
+        return Ok(());
     }
 
     let filters = args.filters();

@@ -1,5 +1,6 @@
+use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
 
 use anyhow::{Context, Result, anyhow};
 use serde::Deserialize;
@@ -79,7 +80,7 @@ impl RecallClient {
         ensure_success("sync", &command_args, output).map(|_| ())
     }
 
-    pub fn export_sessions(&self, args: &ReflectArgs) -> Result<Vec<SourceSession>> {
+    fn export_args(args: &ReflectArgs) -> Vec<String> {
         let mut command_args = vec![
             "export".to_string(),
             "--limit".to_string(),
@@ -91,6 +92,42 @@ impl RecallClient {
         push_optional_arg(&mut command_args, "--source", args.source.as_deref());
         push_optional_arg(&mut command_args, "--time", args.time.as_deref());
 
+        command_args
+    }
+
+    pub(crate) fn scan_sessions(
+        &self,
+        args: &ReflectArgs,
+        mut visit: impl FnMut(ExportRecord),
+    ) -> Result<()> {
+        let mut child = Command::new(&self.bin)
+            .args(Self::export_args(args))
+            .stdout(Stdio::piped())
+            .spawn()
+            .context("Could not start recall export")?;
+        let reader = BufReader::new(child.stdout.take().unwrap());
+        let result = reader.lines().enumerate().try_for_each(|(index, line)| -> Result<()> {
+            let line = line?;
+            if !line.trim().is_empty() {
+                let record = serde_json::from_str(&line)
+                    .map_err(|_| anyhow!("Invalid Recall export record {}", index + 1))?;
+                visit(record);
+            }
+            Ok(())
+        });
+        if result.is_err() {
+            let _ = child.kill();
+        }
+        let status = child.wait()?;
+        result?;
+        if !status.success() {
+            anyhow::bail!("Recall export failed ({status})");
+        }
+        Ok(())
+    }
+
+    pub fn export_sessions(&self, args: &ReflectArgs) -> Result<Vec<SourceSession>> {
+        let command_args = Self::export_args(args);
         let output = self.run(&command_args)?;
         let stdout = ensure_success("export", &command_args, output)?;
         parse_jsonl(&stdout)
@@ -163,28 +200,27 @@ fn parse_jsonl(stdout: &str) -> Result<Vec<SourceSession>> {
 }
 
 #[derive(Debug, Deserialize)]
-struct ExportRecord {
-    session: ExportSession,
+pub(crate) struct ExportRecord {
+    pub(crate) session: ExportSession,
     #[serde(default)]
-    messages: Vec<ExportMessage>,
+    pub(crate) messages: Vec<SourceMessage>,
 }
 
 #[derive(Debug, Deserialize)]
-struct ExportSession {
-    id: String,
-    source: String,
+pub(crate) struct ExportSession {
+    pub(crate) id: String,
+    pub(crate) source: String,
+    pub(crate) repo_slug: Option<String>,
+    pub(crate) topology: Option<Topology>,
     title: String,
-    directory: Option<String>,
+    pub(crate) directory: Option<String>,
     started_at: Option<i64>,
     updated_at: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
-struct ExportMessage {
-    seq: u32,
-    role: String,
-    timestamp: Option<i64>,
-    content: String,
+pub(crate) struct Topology {
+    pub(crate) thread_role: Option<String>,
 }
 
 impl ExportRecord {
@@ -196,18 +232,7 @@ impl ExportRecord {
             directory: self.session.directory,
             started_at: self.session.started_at,
             updated_at: self.session.updated_at,
-            messages: self.messages.into_iter().map(Into::into).collect(),
-        }
-    }
-}
-
-impl From<ExportMessage> for SourceMessage {
-    fn from(message: ExportMessage) -> Self {
-        Self {
-            role: message.role,
-            content: message.content,
-            seq: message.seq,
-            timestamp: message.timestamp,
+            messages: self.messages,
         }
     }
 }
