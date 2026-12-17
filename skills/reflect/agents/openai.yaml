@@ -1,4 +1,4 @@
 interface:
   display_name: "Reflect"
-  short_description: "Discuss AI coding workflow patterns"
-  default_prompt: "Use $reflect to review this project's AI coding workflow history and discuss observed patterns before proposing changes."
+  short_description: "Find improvements across Recall sessions"
+  default_prompt: "Use $reflect to review my last 30 days across all projects. What is the most useful change I can make?"

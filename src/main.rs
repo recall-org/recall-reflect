@@ -1,3 +1,5 @@
+mod skill;
+
 use anyhow::{Result, bail};
 use clap::{Parser, ValueEnum};
 
@@ -9,7 +11,10 @@ use recall_reflect::report::build_reflect_report;
 
 #[derive(Parser)]
 #[command(name = "recall-reflect", version, about = "Reflect on Recall session history")]
+#[command(args_conflicts_with_subcommands = true)]
 struct Cli {
+    #[command(subcommand)]
+    command: Option<skill::Command>,
     #[arg(long = "recall-extension-manifest", hide = true)]
     recall_extension_manifest: bool,
     #[arg(long, value_enum, default_value_t = OutputFormat::Text)]
@@ -36,6 +41,9 @@ enum OutputFormat {
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
+    if let Some(command) = cli.command {
+        return command.run();
+    }
     if cli.recall_extension_manifest {
         println!("{}", manifest::manifest_json());
         return Ok(());
