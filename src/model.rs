@@ -48,7 +48,7 @@ pub struct SourceSession {
     pub messages: Vec<SourceMessage>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Deserialize)]
 pub struct SourceMessage {
     pub role: String,
     pub content: String,

@@ -426,3 +426,58 @@ fn project_install_preserves_an_unmanaged_skill_and_previews_without_writing() {
     fs::remove_file(instructions).unwrap();
     assert!(!install().output().unwrap().status.success());
 }
+
+fn run_leads(records: &str, exit_code: i32) -> std::process::Output {
+    let fake = FakeRecall::new(records, exit_code, "");
+    Command::new(env!("CARGO_BIN_EXE_recall-reflect"))
+        .env("RECALL_BIN", fake.script_path())
+        .args(["--personal", "--leads", "--format", "json"])
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn leads_keep_independent_anchors_and_contrasts_across_export_orders() {
+    let record = |id: &str, repo: &str, role: &str, prompt: &str| {
+        serde_json::json!({
+            "session": {"id":id,"title":"private","source":"test","repo_slug":repo,
+                "directory":format!("/private/{id}"),"topology":{"thread_role":role}},
+            "messages":[
+                {"role":"user","seq":1,"content":prompt},
+                {"role":"assistant","seq":8,"content":"error -3581 repeated. Still broken."},
+                {"role":"assistant","seq":3,"content":format!("{} error -3581. No more error -3581.\nError handling +31 / -42\ncat error.log | head -75","private".repeat(60))},
+                {"role":"assistant","seq":9,"content":"No more errors -3581"}
+            ]
+        }).to_string()
+    };
+    let mut records = [
+        record("a", "org/tool", "primary", "still broken"),
+        record("b", "org/tool", "unknown", "check again"),
+        record("c", "org/tool", "subagent", "still broken"),
+        record("d", "org/tool", "primary", "You generate titles for coding sessions."),
+        record("e", "org/other", "primary", "check again"),
+    ];
+    let output = run_leads(&records.join("\n"), 0);
+    assert!(output.status.success(), "{:?}", output.stderr);
+    records.reverse();
+    assert_eq!(output.stdout, run_leads(&records.join("\n"), 0).stdout);
+    assert!(!String::from_utf8_lossy(&output.stdout).contains("private"));
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["scanned"], 3);
+    assert_eq!(report["leads"].as_array().unwrap().len(), 1);
+    let lead = &report["leads"][0];
+    assert_eq!(lead["signal"], "code -3581");
+    assert_eq!(lead["sessions"], 2);
+    assert_eq!(lead["evidence"][0]["seq"], 3);
+    assert_eq!(lead["evidence"][1]["session_id"], "b");
+    assert_eq!(lead["contrasts"][0]["seq"], 3);
+}
+
+#[test]
+fn leads_reject_partial_exports_without_echoing_private_records() {
+    for output in [run_leads(&format!("{JSONL_FIXTURE}private"), 0), run_leads(JSONL_FIXTURE, 1)] {
+        assert!(!output.status.success());
+        assert!(output.stdout.is_empty());
+        assert!(!String::from_utf8_lossy(&output.stderr).contains("private"));
+    }
+}

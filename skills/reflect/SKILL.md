@@ -5,7 +5,7 @@ description: Use Recall to find actionable insights across local AI coding sessi
 
 # Recall Reflect
 
-Find something the user can change or repeat. Start with the strongest finding. A timeline supplies leads, even when Reflect reports no patterns.
+Find something the user can change or repeat. Start with the strongest finding. Use recurring signals to choose what to investigate. Check the original exchanges before drawing conclusions.
 
 ## Set the scope
 
@@ -28,7 +28,17 @@ recall session list --project all --time 30d --all --format json
 
 Replace `all` and `30d` with the selected scope and period. Apply any source filter to each query. Read only the fields you need. Inspect the returned dates. A session start filter can miss older sessions with recent activity.
 
-For a focused timeline, use `recall reflect --repo owner/repo --time 30d --format json`. For all projects, use `--personal` instead of `--repo owner/repo`. The report can be large. Select fields locally before you read it. Treat summaries, role labels, and observed patterns as leads only.
+Run the signal scan before you sample. For a project, replace `--personal` with `--repo owner/repo` or `--project /path`.
+
+```sh
+recall reflect --personal --time 30d --leads --format json
+```
+
+Read the coverage counts and the full list of project, signal and session count triples first. Keep the anchors locally for follow-up. Each group needs two distinct session IDs. A session can appear under several signals. Check for overlap, especially where a failure and a successful retry occur in the same sessions. Investigate specific recurring signals in smaller projects as well as frequent ones. Reflect groups user follow-ups across the selected scope. Inspect these separately and verify authorship.
+
+For each promising group, use `evidence` and `contrasts` to locate the original messages by `session_id` and `seq`. Each list keeps the first matching message per session. A contrast can occur after a failure in the same session. Check what happened before and after both. Rule out examples in documentation, expected test failures, and repeated descriptions of one incident. Check less frequent groups before you rank findings by impact.
+
+The scan uses English and Chinese cues. It can miss other wording, misread negation or skip a mixed human and automated thread. If the flag is unavailable, use the export below. Even with leads, take a separate sample to look for other patterns. For a focused timeline, omit `--leads` and select fields locally.
 
 For a broad review, sample across projects, dates, sources, and session lengths. Include quiet successes. Look beyond the busiest projects. For larger scans, stream records through a local filter without saving transcripts. If available, use the privacy flags in this example.
 
