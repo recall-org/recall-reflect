@@ -445,7 +445,7 @@ fn leads_keep_independent_anchors_and_contrasts_across_export_orders() {
             "messages":[
                 {"role":"user","seq":1,"content":prompt},
                 {"role":"assistant","seq":8,"content":"error -3581 repeated. Still broken."},
-                {"role":"assistant","seq":3,"content":format!("{} error -3581.\nError handling +31 / -42\ncat error.log | head -75","private".repeat(60))},
+                {"role":"assistant","seq":3,"content":format!("{} error -3581. No more error -3581.\nError handling +31 / -42\ncat error.log | head -75","private".repeat(60))},
                 {"role":"assistant","seq":9,"content":"No more errors -3581"}
             ]
         }).to_string()
@@ -470,7 +470,7 @@ fn leads_keep_independent_anchors_and_contrasts_across_export_orders() {
     assert_eq!(lead["sessions"], 2);
     assert_eq!(lead["evidence"][0]["seq"], 3);
     assert_eq!(lead["evidence"][1]["session_id"], "b");
-    assert_eq!(lead["contrasts"][0]["seq"], 9);
+    assert_eq!(lead["contrasts"][0]["seq"], 3);
 }
 
 #[test]

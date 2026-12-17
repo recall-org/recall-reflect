@@ -152,6 +152,8 @@ fn skip(text: &str) -> bool {
 }
 
 fn collect(message: &SourceMessage, mut emit: impl FnMut(String, bool)) {
+    static SEPARATOR: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"[。；;！？!?，,]|\.\s").unwrap());
     static CODE: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"-[1-9][0-9]{1,5}|E[0-9]{3,5}|(?i:http(?:/[12](?:\.[0-9])?)?\s+[45][0-9]{2})")
             .unwrap()
@@ -186,7 +188,7 @@ fn collect(message: &SourceMessage, mut emit: impl FnMut(String, bool)) {
         if fenced || line.starts_with('>') {
             continue;
         }
-        for clause in line.split(['。', '；', ';', '！', '？', '，', ',']) {
+        for clause in SEPARATOR.split(line) {
             for code in CODE.find_iter(clause) {
                 let before = &clause[..code.start()];
                 let after = &clause[code.end()..];
