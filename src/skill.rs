@@ -1,4 +1,5 @@
-use std::io::IsTerminal;
+use std::io::{self, IsTerminal, Write};
+use std::path::Path;
 
 use anyhow::Result;
 use clap::Subcommand;
@@ -34,7 +35,7 @@ impl Command {
             ..Default::default()
         });
         kitup::install_flag_error(&flags.errors)?;
-        let workflow = kitup::run_bundled_skill_install(&kitup::InstallWorkflowOptions {
+        let options = kitup::InstallWorkflowOptions {
             install: kitup::InstallOptions {
                 base: kitup::BaseOptions::default(),
                 app_id: "recall-reflect".into(),
@@ -50,7 +51,25 @@ impl Command {
             default_scope: Some(kitup::Scope::User),
             scope_set: flags.scope_set,
             prompt_scope: true,
-        })?;
+        };
+        let mut stdin = io::stdin().lock();
+        let workflow = if options.stdin_tty {
+            kitup::run_bundled_skill_install_with_io(
+                &options,
+                &mut stdin,
+                &mut io::stderr().lock(),
+            )?
+        } else {
+            let mut output = Vec::new();
+            let result =
+                kitup::run_bundled_skill_install_with_io(&options, &mut stdin, &mut output)?;
+            if kitup::classify_install_workflow_exit(&result).ok {
+                io::stdout().write_all(&output)?;
+            } else {
+                io::stderr().write_all(&output)?;
+            }
+            result
+        };
         for conflict in &workflow.report.conflicts {
             eprintln!(
                 "Cannot install Reflect in {} ({}).",
@@ -65,35 +84,57 @@ impl Command {
         }
         kitup::install_workflow_error(&workflow)?;
         if workflow.canceled {
-            println!("{}", INSTALL_UX.canceled);
-        } else {
-            for skipped in &workflow.report.skipped {
-                println!(
-                    "Reflect is already installed in {}.",
-                    skipped.target.target_dir.display()
-                );
+            eprintln!("{}", INSTALL_UX.canceled);
+            return Ok(());
+        }
+        let report = workflow.report;
+        for skipped in report.skipped {
+            verify_bundle(&skipped.target.target_dir)?;
+            println!("Reflect is already installed in {}.", skipped.target.target_dir.display());
+        }
+        if !dry_run {
+            for target in report.installed.iter().chain(&report.updated) {
+                verify_bundle(&target.target_dir)?;
             }
-            if !dry_run {
-                println!(
-                    "Start a new chat and ask your agent to use $reflect to review your last 30 days across all projects."
-                );
-            }
+            println!(
+                "Start a new chat and ask your agent to use $reflect to review your last 30 days across all projects."
+            );
         }
         Ok(())
     }
 }
 
+const FILES: &[(&str, &[u8])] = &[
+    ("SKILL.md", include_bytes!("../skills/reflect/SKILL.md")),
+    ("agents/openai.yaml", include_bytes!("../skills/reflect/agents/openai.yaml")),
+];
+
 fn bundle() -> kitup::SkillBundle {
-    kitup::files_bundle(vec![
-        kitup::SkillFile {
-            path: "SKILL.md".into(),
-            contents: include_bytes!("../skills/reflect/SKILL.md").to_vec(),
-            mode: None,
-        },
-        kitup::SkillFile {
-            path: "agents/openai.yaml".into(),
-            contents: include_bytes!("../skills/reflect/agents/openai.yaml").to_vec(),
-            mode: None,
-        },
-    ])
+    kitup::files_bundle(
+        FILES
+            .iter()
+            .map(|(path, contents)| kitup::SkillFile {
+                path: (*path).into(),
+                contents: contents.to_vec(),
+                mode: None,
+            })
+            .collect(),
+    )
+}
+
+fn verify_bundle(dir: &Path) -> Result<()> {
+    for (name, expected) in FILES {
+        let path = dir.join(name);
+        let regular = path
+            .symlink_metadata()
+            .is_ok_and(|metadata| metadata.is_file() && metadata.len() == expected.len() as u64);
+        if !regular || !std::fs::read(&path).is_ok_and(|bytes| bytes == *expected) {
+            anyhow::bail!(
+                "{} is missing or differs from the bundled file. Move {} to a backup location and install the skill again.",
+                path.display(),
+                dir.display()
+            );
+        }
+    }
+    Ok(())
 }

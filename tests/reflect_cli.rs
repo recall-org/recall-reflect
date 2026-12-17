@@ -417,9 +417,12 @@ fn project_install_preserves_an_unmanaged_skill_and_previews_without_writing() {
 
     fs::remove_dir_all(&skill).unwrap();
     assert!(install().output().unwrap().status.success());
-    assert_eq!(fs::read(instructions).unwrap(), include_bytes!("../skills/reflect/SKILL.md"));
+    assert_eq!(fs::read(&instructions).unwrap(), include_bytes!("../skills/reflect/SKILL.md"));
     assert_eq!(
         fs::read(skill.join("agents/openai.yaml")).unwrap(),
         include_bytes!("../skills/reflect/agents/openai.yaml")
     );
+
+    fs::remove_file(instructions).unwrap();
+    assert!(!install().output().unwrap().status.success());
 }
